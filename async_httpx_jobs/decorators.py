@@ -1,13 +1,18 @@
-"""Async exception wrapper for the job client.
+"""Exception wrappers for the job client.
 
-`handle_job_errors` wraps an async method and turns every httpx / parsing
-error into one of our custom exceptions from exceptions.py, logging each
-step in color with colorama.
+All the try/except in this package lives here (EAFP style): the client and
+main.py just do the work and let these decorators deal with failures.
+
+- handle_job_errors: turns httpx / parsing errors into our custom exceptions.
+- skip_failed_jobs:  handles those custom exceptions so one bad job doesn't
+                     stop the batch, and returns None instead.
+- exit_on_interrupt: turns Ctrl+C into a clean exit code 130.
 """
 
 from __future__ import annotations
 
 import functools
+import sys
 import time
 from typing import Any, Awaitable, Callable, TypeVar
 
@@ -81,3 +86,39 @@ def _fail(name: str, job_id: int | str, reason: str) -> None:
         f"{Fore.RED}{Style.BRIGHT}[FAIL ]{Style.RESET_ALL} "
         f"{name}(job_id={job_id}): {reason}"
     )
+
+
+def skip_failed_jobs(
+    func: Callable[..., Awaitable[T]],
+) -> Callable[..., Awaitable[T | None]]:
+    """Handle our custom exceptions: log them and return None instead."""
+
+    @functools.wraps(func)
+    async def wrapper(*args, **kwargs) -> T | None:
+        try:
+            return await func(*args, **kwargs)
+        except JobNotFoundError as exc:
+            print(f"{Fore.YELLOW}  skip:{Style.RESET_ALL} {exc}")
+        except JobDataError as exc:
+            print(
+                f"{Fore.RED}  error:{Style.RESET_ALL} {exc} "
+                f"(cause: {exc.__cause__!r})"
+            )
+        return None
+
+    return wrapper
+
+
+def exit_on_interrupt(func: Callable[..., int]) -> Callable[..., None]:
+    """Run func, then sys.exit with its return code (130 on Ctrl+C)."""
+
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs) -> None:
+        try:
+            code = func(*args, **kwargs)
+        except KeyboardInterrupt:
+            print(f"\n{Fore.YELLOW}interrupted{Style.RESET_ALL}")
+            code = 130
+        sys.exit(code)
+
+    return wrapper

@@ -9,12 +9,11 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import sys
 
 import httpx
 from colorama import Fore, Style, init
 
-from .exceptions import JobDataError, JobNotFoundError
+from .decorators import exit_on_interrupt, skip_failed_jobs
 from .job_client import AsyncJobClient, Job
 
 init(autoreset=True)
@@ -41,15 +40,10 @@ def mock_transport() -> httpx.MockTransport:
     return httpx.MockTransport(handler)
 
 
+@skip_failed_jobs
 async def fetch_one(client: AsyncJobClient, job_id: int) -> Job | None:
-    """Handle the custom exceptions per job so one failure doesn't stop the rest."""
-    try:
-        return await client.get_job_data(job_id)
-    except JobNotFoundError as exc:
-        print(f"{Fore.YELLOW}  skip:{Style.RESET_ALL} {exc}")
-    except JobDataError as exc:
-        print(f"{Fore.RED}  error:{Style.RESET_ALL} {exc} (cause: {exc.__cause__!r})")
-    return None
+    """EAFP: just fetch. skip_failed_jobs handles a failure so the rest go on."""
+    return await client.get_job_data(job_id)
 
 
 async def main(use_mock: bool) -> int:
@@ -66,18 +60,15 @@ async def main(use_mock: bool) -> int:
     return 0 if len(jobs) == len(JOB_IDS) else 1
 
 
-def cli() -> None:
+@exit_on_interrupt
+def cli() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mock", action="store_true", help="run offline")
     args = parser.parse_args()
 
     # asyncio.run creates the event loop, runs main() to completion,
     # then cancels leftover tasks and closes the loop.
-    try:
-        exit_code = asyncio.run(main(args.mock))
-    except KeyboardInterrupt:
-        exit_code = 130
-    sys.exit(exit_code)
+    return asyncio.run(main(args.mock))
 
 
 if __name__ == "__main__":

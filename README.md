@@ -6,6 +6,13 @@ Reference snippets for coding techniques, system designs and handy tools.
 pip install -r requirements.txt
 ```
 
+## Error-handling style: EAFP
+
+These examples follow "easier to ask forgiveness than permission". Normal code
+just does the work, with no try/except and no up-front safety checks. Every
+try/except lives inside a decorator, so how errors are handled is declared once,
+on top of the function.
+
 ## decorators/
 
 `exception_wrappers.py`: decorators that wrap exceptions, with colored output from colorama.
@@ -28,7 +35,7 @@ An asyncio + httpx client that fetches job data concurrently.
 | --- | --- |
 | `main.py` | Sets up the event loop with `asyncio.run`, fetches jobs with `asyncio.gather` |
 | `job_client.py` | `AsyncJobClient` (async context manager around `httpx.AsyncClient`) with `get_job_data()` |
-| `decorators.py` | `handle_job_errors`: async exception wrapper that maps httpx errors to custom exceptions |
+| `decorators.py` | All the try/except: `handle_job_errors` maps httpx errors to custom exceptions, `skip_failed_jobs` handles them per job, `exit_on_interrupt` handles Ctrl+C |
 | `exceptions.py` | `JobDataError` and its subclasses `JobNotFoundError`, `JobTimeoutError` |
 
 ```bash

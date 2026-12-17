@@ -19,6 +19,10 @@ Key ideas to remember
   (so there are three levels of nesting: factory -> decorator -> wrapper).
 * Always use functools.wraps so the wrapped function keeps its name/docstring.
 * Use `raise NewError(...) from exc` to keep the original traceback chained.
+* EAFP ("easier to ask forgiveness than permission"): business code just does
+  the work and assumes it succeeds. It has no try/except and no "is it safe?"
+  pre-checks. All the try/except lives in these wrappers, so the error
+  policy is declared once, on top of the function, as a decorator.
 """
 
 from __future__ import annotations
@@ -82,19 +86,38 @@ def catch_and_default(
     default: Any = None,
     exceptions: tuple[type[BaseException], ...] = (Exception,),
 ) -> Callable[[F], F]:
-    """If one of `exceptions` is raised, warn and return `default` instead."""
+    """If one of `exceptions` is raised, warn and return `default` instead.
+
+    Works on both sync and async functions. This is the "forgiveness" half of
+    EAFP: the caller never writes try/except, the decorator does.
+    """
+
+    def report(func: Callable, exc: BaseException) -> Any:
+        cause = f" (cause: {exc.__cause__!r})" if exc.__cause__ else ""
+        warn(
+            f"{func.__name__}() handled {type(exc).__name__}: {exc}{cause} "
+            f"-> returning {default!r}"
+        )
+        return default
 
     def decorator(func: F) -> F:
+        if inspect.iscoroutinefunction(func):
+
+            @functools.wraps(func)
+            async def async_wrapper(*args, **kwargs):
+                try:
+                    return await func(*args, **kwargs)
+                except exceptions as exc:
+                    return report(func, exc)
+
+            return async_wrapper  # type: ignore[return-value]
+
         @functools.wraps(func)
         def wrapper(*args, **kwargs):
             try:
                 return func(*args, **kwargs)
             except exceptions as exc:
-                warn(
-                    f"{func.__name__}() swallowed {type(exc).__name__}: {exc} "
-                    f"-> returning {default!r}"
-                )
-                return default
+                return report(func, exc)
 
         return wrapper  # type: ignore[return-value]
 
@@ -231,33 +254,45 @@ async def async_boom() -> None:
     raise RuntimeError("something broke inside a coroutine")
 
 
-def main() -> None:
-    print(f"\n{Style.BRIGHT}{Fore.MAGENTA}== 1. log_exceptions =={Style.RESET_ALL}")
-    divide(10, 2)
-    try:
-        divide(1, 0)
-    except ZeroDivisionError:
-        info("caller still gets the ZeroDivisionError")
+# The demo steps below are EAFP: they just call things that may fail and let
+# a decorator decide what happens. There is no try/except outside the wrappers.
+@catch_and_default(default=None, exceptions=(ZeroDivisionError,))
+def demo_divide_by_zero() -> float:
+    return divide(1, 0)  # log_exceptions logs it, catch_and_default handles it
 
-    print(f"\n{Style.BRIGHT}{Fore.MAGENTA}== 2. catch_and_default =={Style.RESET_ALL}")
+
+@catch_and_default(default=None, exceptions=(ConfigError,))
+def demo_missing_port() -> int:
+    return read_port({})  # KeyError -> ConfigError -> handled
+
+
+@catch_and_default(default=None, exceptions=(RuntimeError,))
+async def demo_async_boom() -> None:
+    await async_boom()  # safe_call logs it, catch_and_default handles it
+
+
+def section(title: str) -> None:
+    print(f"\n{Style.BRIGHT}{Fore.MAGENTA}== {title} =={Style.RESET_ALL}")
+
+
+def main() -> None:
+    section("1. log_exceptions")
+    divide(10, 2)
+    demo_divide_by_zero()
+
+    section("2. catch_and_default")
     info(f"parse_int('42') -> {parse_int('42')}")
     info(f"parse_int('abc') -> {parse_int('abc')}")
 
-    print(f"\n{Style.BRIGHT}{Fore.MAGENTA}== 3. translate_exceptions =={Style.RESET_ALL}")
+    section("3. translate_exceptions")
     info(f"read_port -> {read_port({'port': '8080'})}")
-    try:
-        read_port({})
-    except ConfigError as exc:
-        info(f"caught ConfigError: {exc} (original: {exc.__cause__!r})")
+    demo_missing_port()
 
-    print(f"\n{Style.BRIGHT}{Fore.MAGENTA}== 4. retry =={Style.RESET_ALL}")
+    section("4. retry")
     ok(f"flaky_service() -> {flaky_service()}")
 
-    print(f"\n{Style.BRIGHT}{Fore.MAGENTA}== 5. safe_call on async =={Style.RESET_ALL}")
-    try:
-        asyncio.run(async_boom())
-    except RuntimeError:
-        info("caller still gets the RuntimeError")
+    section("5. safe_call on async")
+    asyncio.run(demo_async_boom())
 
     info(f"functools.wraps kept the name: divide.__name__ == {divide.__name__!r}")
 
