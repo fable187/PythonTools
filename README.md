@@ -42,3 +42,13 @@ An asyncio + httpx client that fetches job data concurrently.
 python -m async_httpx_jobs.main          # real public test API (jsonplaceholder)
 python -m async_httpx_jobs.main --mock   # offline, uses httpx.MockTransport
 ```
+
+## chains/
+
+`trace_line.py`: walk a chain of links (port -> port) from a start node until it
+loops back to a node already seen or reaches a node with no outgoing link. A dict
+is used as an ordered set, so it both guards against cycles and keeps the path.
+
+```bash
+python chains/trace_line.py
+```
