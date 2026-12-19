@@ -42,3 +42,11 @@ An asyncio + httpx client that fetches job data concurrently.
 python -m async_httpx_jobs.main          # real public test API (jsonplaceholder)
 python -m async_httpx_jobs.main --mock   # offline, uses httpx.MockTransport
 ```
+
+## algorithms/
+
+`lift_manifest.py`: `lift_manifest(parties, capacity)` groups parties into elevator trips in order, without splitting a party. Greedy: send the elevator when the next party won't fit. Returns the head count per trip, or `None` if a party is bigger than the elevator.
+
+```bash
+python algorithms/lift_manifest.py
+```
