@@ -32,6 +32,6 @@ def lift_manifest(parties, capacity):
 
 
 if __name__ == "__main__":
-    print(lift_manifest([3, 4, 2, 5, 1], capacity=8))  # [7, 7, 1]
+    print(lift_manifest([3, 4, 2, 5, 1], capacity=8))  # [7, 8]
     print(lift_manifest([2, 9], capacity=8))           # None
     print(lift_manifest([], capacity=8))               # []
