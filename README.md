@@ -52,3 +52,11 @@ is used as an ordered set, so it both guards against cycles and keeps the path.
 ```bash
 python chains/trace_line.py
 ```
+
+## algorithms/
+
+`lift_manifest.py`: `lift_manifest(parties, capacity)` groups parties into elevator trips in order, without splitting a party. Greedy: send the elevator when the next party won't fit. Returns the head count per trip, or `None` if a party is bigger than the elevator.
+
+```bash
+python algorithms/lift_manifest.py
+```
