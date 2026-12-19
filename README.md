@@ -43,6 +43,16 @@ python -m async_httpx_jobs.main          # real public test API (jsonplaceholder
 python -m async_httpx_jobs.main --mock   # offline, uses httpx.MockTransport
 ```
 
+## chains/
+
+`trace_line.py`: walk a chain of links (port -> port) from a start node until it
+loops back to a node already seen or reaches a node with no outgoing link. A dict
+is used as an ordered set, so it both guards against cycles and keeps the path.
+
+```bash
+python chains/trace_line.py
+```
+
 ## algorithms/
 
 `lift_manifest.py`: `lift_manifest(parties, capacity)` groups parties into elevator trips in order, without splitting a party. Greedy: send the elevator when the next party won't fit. Returns the head count per trip, or `None` if a party is bigger than the elevator.
