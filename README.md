@@ -52,3 +52,14 @@ is used as an ordered set, so it both guards against cycles and keeps the path.
 ```bash
 python chains/trace_line.py
 ```
+
+## data_model/
+
+`timeline_sequence.py`: a read-only `Timeline` sequence built from only
+`__init__`, `__len__` and `__getitem__`. Shows how `t[1:3]` arrives as a
+`slice` object, and how to wrap the result so a slice stays a `Timeline` instead
+of a plain list. Iteration, `in` and `bool()` come for free from the data model.
+
+```bash
+python data_model/timeline_sequence.py
+```
