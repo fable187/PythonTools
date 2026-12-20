@@ -60,6 +60,12 @@ python chains/trace_line.py
 `slice` object, and how to wrap the result so a slice stays a `Timeline` instead
 of a plain list. Iteration, `in` and `bool()` come for free from the data model.
 
+`case_insensitive_headers.py`: a read-only `Headers` mapping whose names ignore
+case. Subclasses `collections.abc.Mapping` and writes only `__init__`,
+`__getitem__`, `__iter__` and `__len__`; Mapping supplies `get`, `items`, `in`
+and `==`. Names are lower-cased once on the way in and again on each lookup.
+
 ```bash
 python data_model/timeline_sequence.py
+python data_model/case_insensitive_headers.py
 ```
